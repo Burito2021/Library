@@ -24,7 +24,7 @@ public class LibraryAnalyticsService {
         );
 
         return projections.map(p -> new MostBorrowedBookResponse(
-                p.getBookId(), p.getTitle(), p.getAuthor(), p.getPublicationYear(), p.getBorrowCount()
+                p.bookId(), p.title(), p.author(), p.publicationYear(), p.borrowCount()
         ));
     }
 
@@ -32,6 +32,6 @@ public class LibraryAnalyticsService {
         var counters = analyticsRepository.getCounters();
 
         return new AnalyticsCountersResponse(
-                counters.getTotalBooks(), counters.getTotalAuthors(), counters.getTotalBorrows());
+                counters.totalBooks(), counters.totalAuthors(), counters.totalBorrows());
     }
 }

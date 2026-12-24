@@ -157,7 +157,7 @@ function Stop-Container
     }
 
     #    Write-Host "Stopping containers with: docker-compose -f `"$tempComposePath`" $profiles down" -ForegroundColor Yellow
-    Invoke-Expression "docker-compose -f `"$tempComposePath`" $profiles down -v"
+    Invoke-Expression "$script:composeCmd -f `"$tempComposePath`" $profiles down -v"
 
     if ($LASTEXITCODE -eq 0)
     {
@@ -292,7 +292,7 @@ function Start-Containers
         Write-Host "Starting $service..." -ForegroundColor Gray
         #        Write-Host "docker-compose -f `"$composeFile`" $profileArg up -d $service" -ForegroundColor Yellow
 
-        Invoke-Expression "docker-compose -f `"$composeFile`" $profileArg up -d $service"
+        Invoke-Expression "$script:composeCmd -f `"$composeFile`" $profileArg up -d $service"
 
         if ($LASTEXITCODE -ne 0)
         {
@@ -375,7 +375,7 @@ function Stop-Containers
         Write-Host "Stopping $service..." -ForegroundColor Yellow
         #        Write-Host "docker-compose -f `"$composeFile`" $profileArg stop $service" -ForegroundColor Yellow
 
-        Invoke-Expression "docker-compose -f `"$composeFile`" $profileArg stop $service"
+        Invoke-Expression "$script:composeCmd -f `"$composeFile`" $profileArg stop $service"
 
         if ($LASTEXITCODE -ne 0)
         {
@@ -894,7 +894,14 @@ function New-DockerImage
             docker rmi library-custom:latest 2> $null
         }
 
-        docker run --rm -v "${PWD}:/workspace" -w /workspace gradle:9.2.0-jdk25 gradle clean bootJar --no-daemon
+        # Run as the current user on Linux/macOS so build/ is not left owned by root
+        $userArgs = @()
+        if ($IsLinux -or $IsMacOS)
+        {
+            $userArgs = @("-u", "$(id -u):$(id -g)", "-e", "GRADLE_USER_HOME=/tmp/gradle-home")
+        }
+
+        docker run --rm @userArgs -v "${PWD}:/workspace" -w /workspace gradle:9.2.0-jdk25 gradle clean bootJar --no-daemon
 
 
         if ($LASTEXITCODE -ne 0)
@@ -1170,6 +1177,24 @@ else
 {
     Start-Docker
 }
+
+# Prefer the Compose v2 plugin ("docker compose"), fall back to standalone "docker-compose"
+docker compose version *> $null
+if ($LASTEXITCODE -eq 0)
+{
+    $script:composeCmd = "docker compose"
+}
+elseif (Get-Command docker-compose -ErrorAction SilentlyContinue)
+{
+    $script:composeCmd = "docker-compose"
+}
+else
+{
+    Write-Host "Neither 'docker compose' nor 'docker-compose' is available" -ForegroundColor Red
+    Start-Sleep -Seconds 3
+    exit 1
+}
+Write-Host "Using compose command: $script:composeCmd" -ForegroundColor Gray
 
 $script:composePath = ".\docker-compose-script.yml"
 Write-Host ""

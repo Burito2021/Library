@@ -229,6 +229,21 @@ class UserControllerIntegrationTest extends TestContainers {
 
     @Sql("classpath:sql/3_records.sql")
     @Test
+    public void userNameFilterMatchesWildcardCharactersLiterally() throws Exception {
+        final var accessToken = getAccessToken(authService, ADMIN_USER, PASSWORD_ADMIN, FINGERPRINT);
+        final var user = userRepository.findByUsername("user2").orElseThrow();
+        userRepository.save(user.setUsername("user_%2"));
+
+        mvc.perform(MockMvcRequestBuilders.get(GLOBAL_BASE_URI + USERS)
+                        .param("username", "ser_%")
+                        .header(AUTHORIZATION, BEARER + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].username", is("user_%2")))
+                .andExpect(jsonPath("$.items", hasSize(1)));
+    }
+
+    @Sql("classpath:sql/3_records.sql")
+    @Test
     public void userNameFilterStartDate() throws Exception {
         var accessToken = getAccessToken(authService, ADMIN_USER, PASSWORD_ADMIN, FINGERPRINT);
         final var user2 = userRepository.findByUsername("user2").orElseThrow();

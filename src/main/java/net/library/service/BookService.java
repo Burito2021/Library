@@ -1,6 +1,5 @@
 package net.library.service;
 
-import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.library.converter.Converter;
@@ -20,7 +19,6 @@ import net.library.repository.enums.BookItemStatus;
 import net.library.util.Utils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -99,7 +97,6 @@ public class BookService {
         }
     }
 
-    @Lock(LockModeType.OPTIMISTIC)
     @Transactional(isolation = Isolation.READ_UNCOMMITTED, propagation = Propagation.REQUIRED)
     public void returnActionForBookItemHibernateImpl(final UUID bookItemId, final UUID userId) {
         var status = TransactionAspectSupport.currentTransactionStatus();
@@ -242,8 +239,7 @@ public class BookService {
         var endDateConverted = Utils.stringToLocalDateConverter(endDate);
         var bookItemStatusEnum = Utils.convertToEnum(bookItemStatus, BookItemStatus.class);
 
-        var specification = BookItemSpecification.filterBookItem(bookItemId, bookId, bookItemStatusEnum, startDateConverted, endDateConverted);
-        var bookPage = bookItemRepository.findAll(specification, pageable);
+        var bookPage = bookItemRepository.findAllByFilter(bookItemId, bookId, bookItemStatusEnum, startDateConverted, endDateConverted, pageable);
         return converter.toBookItemDto(bookPage);
     }
 }

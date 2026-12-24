@@ -3,7 +3,6 @@ package net.library.exception;
 import lombok.extern.slf4j.Slf4j;
 import net.library.model.mapper.HttpErrorResponse;
 import net.library.util.MdcUtils;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -66,7 +65,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ResponseEntity<HttpErrorResponse> duplicateEntry(ConstraintViolationException ex) {
+    public ResponseEntity<HttpErrorResponse> duplicateEntry(DataIntegrityViolationException ex) {
         return httpErrorResponseBuilder(ex, USER_ALREADY_EXISTS_ERROR_ID, USER_ALREADY_EXISTS, HttpStatus.BAD_REQUEST);
     }
 

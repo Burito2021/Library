@@ -1,1 +1,11 @@
+pluginManagement {
+    plugins {
+        id 'org.jooq.jooq-codegen-gradle' version "${jooqVersion}"
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'library'

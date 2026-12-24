@@ -2,8 +2,10 @@ plugins {
     id "java"
     id "org.springframework.boot" version "3.5.16"
     id "io.spring.dependency-management" version "1.1.6"
+    id "org.jooq.jooq-codegen-gradle"
 }
 
+ext['jooq.version'] = jooqVersion
 group = "net.library"
 version = "1.0.0"
 
@@ -40,10 +42,10 @@ repositories {
  * does not yet include the fixed releases. Remove the overrides once the BOM catches up.
  */
 dependencies {
-    annotationProcessor("org.mapstruct:mapstruct-processor:${mapstruct}")
-    annotationProcessor ("org.projectlombok:lombok-mapstruct-binding:${lombokmapstruct}")
+    annotationProcessor "org.mapstruct:mapstruct-processor:${mapstruct}"
+    annotationProcessor "org.projectlombok:lombok-mapstruct-binding:${lombokmapstruct}"
     implementation "org.springframework.boot:spring-boot-starter-web"
-    implementation "org.springframework.boot:spring-boot-starter-data-jpa"
+    implementation "org.springframework.boot:spring-boot-starter-jooq"
     implementation "org.springframework.boot:spring-boot-starter-data-redis"
     implementation "org.springframework.boot:spring-boot-starter-hateoas"
     implementation "org.hibernate.validator:hibernate-validator:${hibernate}"
@@ -84,7 +86,7 @@ dependencies {
     annotationProcessor "org.projectlombok:lombok:${lombok}"
     annotationProcessor "org.projectlombok:lombok-mapstruct-binding:${lombokmapstruct}"
     annotationProcessor "org.mapstruct:mapstruct-processor:${mapstruct}"
-
+    jooqCodegen  "org.jooq:jooq-meta-extensions:${jooqVersion}"
     // Test
     testImplementation "org.springframework.boot:spring-boot-starter-test"
     testImplementation "org.springframework.security:spring-security-test"
@@ -103,4 +105,40 @@ tasks.named("test") {
     environment "DOCKER_API_VERSION", "1.51"
     // The postgres:15.0 test image rejects newer zone names such as Europe/Kyiv, which the JDBC driver sends on connect.
     systemProperty "user.timezone", "UTC"
+}
+//jooq configuration needed to generate tables and fields to resue their names
+jooq {
+    configuration {
+        generator {
+            database {
+                name = 'org.jooq.meta.extensions.ddl.DDLDatabase'
+                properties {
+                    property {
+                        key = 'scripts'
+                        value = 'src/test/resources/sql/schema.sql'
+                    }
+                    property {
+                        key = 'defaultNameCase'
+                        value = 'lower'
+                    }
+                }
+            }
+            target {
+                packageName = 'com.example.jooq.generated'
+                directory = 'build/generated-sources/jooq'
+            }
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir 'build/generated-sources/jooq'
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn tasks.named('jooqCodegen')
 }

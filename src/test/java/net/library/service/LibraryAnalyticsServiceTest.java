@@ -27,21 +27,14 @@ class LibraryAnalyticsServiceTest {
     private LibraryAnalyticsService analyticsService;
     @Mock
     private LibraryAnalyticsRepository analyticsRepository;
-    @Mock
-    private LibraryAnalyticsRepository.MostBorrowedBook projection;
-    @Mock
-    private LibraryAnalyticsRepository.Counters counters;
 
     private final UUID bookId = UUID.randomUUID();
 
     @Test
     void getMostBorrowedBooksReturnsMappedPage() {
         final var pageable = PageRequest.of(0, 10);
-        when(projection.getBookId()).thenReturn(bookId);
-        when(projection.getTitle()).thenReturn("The Great Gatsby");
-        when(projection.getAuthor()).thenReturn("F. Scott Fitzgerald");
-        when(projection.getPublicationYear()).thenReturn(1925);
-        when(projection.getBorrowCount()).thenReturn(5L);
+        final var projection = new LibraryAnalyticsRepository.MostBorrowedBook(
+                bookId, "The Great Gatsby", "F. Scott Fitzgerald", 1925, 5L);
 
         when(analyticsRepository.findMostBorrowedBooks(
                 any(), any(), any(), any(), any(), any(), eq(pageable)
@@ -98,10 +91,7 @@ class LibraryAnalyticsServiceTest {
 
     @Test
     void getCountersReturnsAggregatedCounters() {
-        when(counters.getTotalBooks()).thenReturn(42L);
-        when(counters.getTotalAuthors()).thenReturn(7L);
-        when(counters.getTotalBorrows()).thenReturn(123L);
-        when(analyticsRepository.getCounters()).thenReturn(counters);
+        when(analyticsRepository.getCounters()).thenReturn(new LibraryAnalyticsRepository.Counters(42L, 7L, 123L));
 
         var result = analyticsService.getCounters();
 
@@ -112,7 +102,7 @@ class LibraryAnalyticsServiceTest {
 
     @Test
     void getCountersReturnsZerosWhenNoData() {
-        when(analyticsRepository.getCounters()).thenReturn(counters);
+        when(analyticsRepository.getCounters()).thenReturn(new LibraryAnalyticsRepository.Counters(0L, 0L, 0L));
 
         var result = analyticsService.getCounters();
 
