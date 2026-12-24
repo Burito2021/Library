@@ -3,6 +3,8 @@ spring:
     user:
       name: admin
       password: admin123
+  jooq:
+    sql-dialect: postgres
 
   profiles:
     active: local

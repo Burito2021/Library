@@ -25,10 +25,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static net.library.tools.HttpUtil.*;
 import static net.library.tools.Tools.*;
@@ -38,6 +41,7 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -45,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
-class BookControllerTest extends TestContainers {
+class BookControllerIntegrationTest extends TestContainers {
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -71,6 +75,8 @@ class BookControllerTest extends TestContainers {
     private AuthService authService;
     @Autowired
     private TokenBlacklistService tokenBlacklistService;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @AfterEach
     void cleanAfter() {
@@ -2158,6 +2164,29 @@ class BookControllerTest extends TestContainers {
         assertEquals(404, statusCodes.get(1));
     }
 
+    @Sql("classpath:sql/states.sql")
+    @Test
+    void borrowAnyBookItemWhileAnotherBorrowIsInProgress() {
+        final var userId = userRepository.findAll().getFirst().getId();
+        final var bookId = bookRepository.save(new Book()
+                .setTitle("The Great Gatsby")
+                .setAuthor("F. Scott Fitzgerald")
+                .setPublisher("Scribner")).getId();
+        bookItemRepository.save(new BookItem().setBookId(bookId));
+        bookItemRepository.save(new BookItem().setBookId(bookId));
+
+        // The second borrow runs on another thread while the first transaction is still open.
+        transactionTemplate.executeWithoutResult(tx -> {
+            final var first = bookService.borrowActionForAnyBookItem(bookId, userId);
+            final var second = CompletableFuture
+                    .supplyAsync(() -> bookService.borrowActionForAnyBookItem(bookId, userId))
+                    .orTimeout(5, TimeUnit.SECONDS)
+                    .join();
+
+            assertNotEquals(first, second);
+        });
+    }
+
     private List<Callable<Integer>> getCallables(String url, int count, String accessToken) {
         List<Callable<Integer>> listOfThreads = new ArrayList<>();
         for (int x = 0; x < count; x++) {
@@ -2442,7 +2471,7 @@ class BookControllerTest extends TestContainers {
 
         var user = userRepository.findByUsername(ADMIN_USER).orElseThrow();
 
-        userRepository.delete(user);
+        userRepository.deleteByUserId(user.getId());
 
         mvc.perform(MockMvcRequestBuilders.post(GLOBAL_BASE_URI + BOOKS)
                         .header(AUTHORIZATION, BEARER + accessToken)

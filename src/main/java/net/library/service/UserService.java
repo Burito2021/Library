@@ -10,7 +10,6 @@ import net.library.model.mapper.UserMapper;
 import net.library.model.request.UpdateUserRequest;
 import net.library.model.request.UserRequest;
 import net.library.repository.UserRepository;
-import net.library.repository.UserSpecification;
 import net.library.repository.enums.ModerationState;
 import net.library.repository.enums.RoleType;
 import net.library.repository.enums.UserState;
@@ -55,10 +54,9 @@ public class UserService {
         var moderationStateConverted = Utils.convertToEnum(moderationState, ModerationState.class);
         var userStateConverted = Utils.convertToEnum(userState, UserState.class);
         var roleTypeConverted = Utils.convertToEnum(roleType, RoleType.class);
-        var specification = UserSpecification.filterByParam(userName, moderationStateConverted, userStateConverted, roleTypeConverted, startDateConverted, endDateConverted);
 
         var userPage = userRepository
-                .findAll(specification, pageable);
+                .findAllByFilter(userName, moderationStateConverted, userStateConverted, roleTypeConverted, startDateConverted, endDateConverted, pageable);
         return userPage.map(UserMapper::toDto);
     }
 
